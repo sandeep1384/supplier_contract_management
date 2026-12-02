@@ -1,0 +1,7 @@
+contract_ref,title,erp_supplier_id,division,owner_email,start_date,end_date,notice_days,auto_renew,value,tier,review_lead_days,confidential
+NS-IT-1001,Endpoint Protection,SUP-10023,IT,sara.kim@northstar.example,2024-09-01,2026-08-31,30,yes,54000.00,standard,,no
+NS-OPS-1001,Forklift Leasing,SUP-10006,Operations,leo.martins@northstar.example,2023-10-01,2026-09-30,60,yes,120000.00,standard,,no
+NS-FIN-1001,Card Payments Gateway,SUP-10004,Finance,nina.patel@northstar.example,2024-01-01,2027-01-31,90,no,310000.00,high,150,no
+NS-FAC-1001,Window Cleaning,SUP-10008,Facilities,,2025-01-01,2026-12-31,30,yes,9000.00,standard,,no
+NS-HR-1001,Psychometric Testing,SUP-10017,HR,owen.hughes@northstar.example,2025-02-01,31/01/2027,30,no,18000.00,standard,,no
+NS-IT-1002,Domain Registrar,SUP-99999,IT,ravi.menon@northstar.example,2025-03-01,2027-02-28,30,yes,1200.00,standard,,no
