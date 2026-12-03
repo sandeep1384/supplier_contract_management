@@ -1,0 +1,41 @@
+# Isolated, throw-away stack for the Playwright end-to-end tests.
+#
+#   docker compose -f docker-compose.e2e.yml -p northstar-e2e up -d --build
+#   docker compose -f docker-compose.e2e.yml -p northstar-e2e down
+#
+# It uses its own project name, ports (web 8081, api 8001) and an in-memory database, so every
+# run starts from the freshly seeded 2026-05-01 demo data and never touches the dev stack.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: renewals
+      POSTGRES_PASSWORD: renewals
+      POSTGRES_DB: renewals
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U renewals -d renewals"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://renewals:renewals@db:5432/renewals
+      JWT_SECRET: e2e-only-secret-0123456789abcdef0123456789abcdef
+      DEMO_MODE: "true"
+      SCHEDULER_ENABLED: "false"   # the tests drive the clock explicitly
+    ports:
+      - "8001:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build: ./frontend
+    ports:
+      - "8081:80"
+    depends_on:
+      - api

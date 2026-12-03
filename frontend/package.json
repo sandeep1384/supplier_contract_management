@@ -1,0 +1,45 @@
+{
+  "name": "northstar-renewals-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "React SPA for the Northstar Renewal Management MVP",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 5173",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "e2e": "playwright test",
+    "e2e:fresh": "docker compose -f ../docker-compose.e2e.yml -p northstar-e2e down && npm run e2e:stack && node e2e/wait-for-api.mjs && playwright test",
+    "e2e:stack": "docker compose -f ../docker-compose.e2e.yml -p northstar-e2e up -d --build",
+    "e2e:down": "docker compose -f ../docker-compose.e2e.yml -p northstar-e2e down"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.90.0",
+    "clsx": "^2.1.1",
+    "lucide-react": "^0.544.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "react-router": "^7.9.0",
+    "sonner": "^2.0.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.55.0",
+    "@tailwindcss/vite": "^4.1.13",
+    "@testing-library/jest-dom": "^6.8.0",
+    "@testing-library/react": "^16.3.0",
+    "@testing-library/user-event": "^14.6.1",
+    "@types/node": "^22.18.0",
+    "@types/react": "^19.1.12",
+    "@types/react-dom": "^19.1.9",
+    "@vitejs/plugin-react": "^5.0.2",
+    "jsdom": "^26.1.0",
+    "msw": "^2.11.0",
+    "tailwindcss": "^4.1.13",
+    "typescript": "~5.9.2",
+    "vite": "^7.1.5",
+    "vitest": "^5.1.2"
+  }
+}

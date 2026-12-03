@@ -1,11 +1,14 @@
-# Northstar Renewal Management – MVP backend
+# Northstar Renewal Management – MVP
 
 The MVP has one contract register with named owners and key dates. It sends notice and expiry
 alerts automatically, escalates to the owner's manager, and records a human
 **Renew / Renegotiate / Exit** decision with a full audit trail. Nothing renews automatically.
 
-Built from *FDE Build Challenge – Solution Design: Renewal Management MVP*. This repo contains
-the **backend only**: Python 3.12, FastAPI, SQLAlchemy 2.0, Alembic and PostgreSQL 16.
+Built from *FDE Build Challenge – Solution Design: Renewal Management MVP*:
+
+- **Frontend** (`frontend/`): React 19, TypeScript, Vite, React Router, TanStack Query, Tailwind CSS.
+- **Backend** (`backend/`): Python 3.12, FastAPI, SQLAlchemy 2.0, Alembic and PostgreSQL 16.
+
 All data is synthetic (NFR-02).
 
 ## Run it (one command, no cloud — NFR-01)
@@ -16,12 +19,25 @@ Requires Docker Desktop.
 docker compose up --build
 ```
 
+- **Web app: http://localhost:8080** (sign in with one click as any demo persona)
 - API docs (Swagger): http://localhost:8000/docs
 - Health: http://localhost:8000/health
 - PostgreSQL is on host port **5433** (user/password/db: `renewals`), so it does not clash with a local PostgreSQL.
 
 On start the API container runs the migrations, loads the synthetic demo data (only once), and
-starts serving. To reset all data, run `docker compose down -v`.
+starts serving. The `web` container serves the production React build with nginx and proxies
+`/api` to the API, so the browser only ever talks to one origin. To reset all data, run
+`docker compose down -v`.
+
+### Frontend development (hot reload)
+
+With `db` and `api` running in Docker:
+
+```bash
+cd frontend
+npm install
+npm run dev          # http://localhost:5173, proxies /api to http://localhost:8000
+```
 
 ### Run the tests
 
@@ -41,7 +57,53 @@ python -m pytest
 The unit tests (date rules) need no database. The integration tests use the separate
 `renewals_test` database and skip themselves if PostgreSQL is not reachable.
 
+### Frontend tests
+
+```bash
+cd frontend
+npm run typecheck
+npm test             # Vitest + Testing Library + MSW: 42 tests, no backend needed
+```
+
+These render the real route tree against a mocked API (MSW) and cover sign-in, role-based
+navigation, the dashboard, register filters, contract detail, the decision form and the
+contract form, plus the API client, formatting and form rules.
+
+### End-to-end tests (real browser, real stack)
+
+Playwright drives the production build through nginx -> FastAPI -> PostgreSQL. It uses its own
+throw-away stack (`docker-compose.e2e.yml`: ports 8081/8001, in-memory database), so it never
+touches your dev data:
+
+```bash
+cd frontend
+npx playwright install chromium      # once
+npm run e2e:fresh                    # (re)starts the e2e stack, waits for it, runs all specs
+# or, with the e2e stack already fresh:  npm run e2e
+```
+
+The specs replay the UAT end-to-end scenario for `NS-IT-0001` through the UI: register and dates
+(REG-01, REN-01), early review alert (REN-04, DASH-02), task and email (REN-02), out-of-office
+delegate (REN-09), escalation to the manager with nothing auto-renewed (REN-05, REN-06), the
+delegate's Renegotiate decision (REN-07), and the audit trail (NFR-05). They also cover access
+control (ACC-01, ACC-02), register by form with field-level history (REG-01, REG-05) and CSV
+import with flagged rows (REG-04). A run refuses to start on non-fresh data and says how to reset.
+
 ## Demo walkthrough – replay the October IT support renewal
+
+**In the web app** (http://localhost:8080):
+
+1. Sign in as **Priya Shah** (Procurement). Search the register for `NS-IT-0001`: the notice
+   deadline (1 Sep) is shown next to the end date (31 Oct).
+2. Use the **Demo date** control in the header: advance **33 days** to 3 Jun. The early review
+   alert is sent; the contract is *Decision pending* and appears on the dashboard.
+3. Advance **76 days** to 18 Aug. The task escalates to Grace Liu; the status is *Escalated*.
+   Nothing renews automatically.
+4. Sign in as **Ravi Menon**, open *My tasks*, open the contract and record **Renegotiate** with
+   a reason. (Or set Ravi out of office first and let **Sara Kim** decide as his delegate.)
+5. As Priya, open the contract's *Audit history* or the global *Audit log*, and the *Outbox*.
+
+**With curl**, the same flow against the API:
 
 Sign in by email (demo sign-in, no password). Every synthetic user's email is `first.last@northstar.example`:
 
@@ -79,7 +141,21 @@ rows and three bad ones: a missing owner, a date in the wrong format, and an unk
 ## Project structure
 
 ```
-docker-compose.yml          db (PostgreSQL 16) + api (FastAPI)
+docker-compose.yml          db (PostgreSQL 16) + api (FastAPI) + web (React on nginx)
+docker-compose.e2e.yml      throw-away stack for the Playwright tests
+frontend/
+  src/
+    api/                    typed client (JWT, error envelope), one function per endpoint,
+                            React Query keys and shared lookups
+    app/                    providers, query client, lazily loaded routes
+    components/ui/          design system: buttons, cards, badges, fields, tables, tabs, feedback
+    components/layout/      app shell (sidebar, header, error boundary)
+    features/               one folder per screen: auth, dashboard, contracts, tasks, outbox,
+                            audit, imports, settings, clock
+    lib/                    formatting, domain labels, CSV export, hooks
+    test/                   MSW server, fixtures, render helper
+  e2e/                      Playwright specs (UAT scenario, access, register)
+  Dockerfile, nginx.conf    production build served by nginx, /api proxied to FastAPI
 backend/
   app/
     main.py                 app factory, CORS, error handlers, scheduler start-up
@@ -110,8 +186,15 @@ backend/
 ```
 
 **Layering.** Routes only parse HTTP and call services. Services hold every business rule and own
-the transaction (one commit per use case). `domain/` has no I/O. A web UI, a different notifier
+the transaction (one commit per use case). `domain/` has no I/O. A different notifier
 (SMTP or Outlook) or SSO can be added without touching the rules.
+
+**Frontend.** The React app holds no business rules: it shows what the API computes (renewal
+status, severity, deadlines, permissions) and posts user actions. Server state lives in TanStack
+Query with all cache keys in `api/queryKeys.ts`; mutations invalidate exactly what they can
+change, and moving the demo clock refreshes everything. Register filters live in the URL, so
+views can be bookmarked and shared. Each screen is a lazily loaded chunk. Role checks in the UI
+only hide what the API would refuse anyway (403/404).
 
 ## How the renewal rules work
 
@@ -151,7 +234,10 @@ A contract the user may not see returns `404` (no hint that it exists), and it i
 - `renewal_alerts.kind` is text, not an enum, because the reminder offsets are configurable (for example, `EXPIRY_120`).
 - `renewal_decisions.on_behalf_of` was added so the history can show "decided by X as delegate for Y".
 - The design's `GET /contracts?status=` filter applies to the **renewal status** (the dashboard chips).
-- The React web app is out of scope for this backend repo. CORS already allows `http://localhost:5173`.
+- The web app reaches the API through a same-origin proxy (Vite in development, nginx in Docker),
+  so no CORS is needed. CORS still allows `http://localhost:5173` for direct calls.
+- `REG-06` export to Excel is a CSV download of the current register filter, built in the browser
+  from the list endpoint.
 
 ## Not in the MVP (per the design)
 
